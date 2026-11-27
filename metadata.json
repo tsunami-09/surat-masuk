@@ -1,0 +1,6 @@
+{
+  "name": "SI-PERSURATAN UPT Pelatihan Pertanian",
+  "description": "Sistem penomoran agenda surat masuk (000.5.8.1/xxx/110.66/2026) dan surat keluar sesuai urutan tanggal, cetak & draft .docx lembar disposisi, notifikasi web real-time, akses terbatas admin & pengguna terdaftar, serta ekspor laporan bulanan Excel untuk UPT Pelatihan Pertanian.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

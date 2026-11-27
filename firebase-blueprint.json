@@ -1,0 +1,467 @@
+{
+  "entities": {
+    "StaffProfile": {
+      "title": "StaffProfile",
+      "description": "Operational non-PII user access profile (1 administrator and explicitly authorized users).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "authorized", "pending"]
+        },
+        "unitLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "unitLabel", "active", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Isolated PII storage for authenticated user email.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "UnitRouting": {
+      "title": "UnitRouting",
+      "description": "Bounded UID list of the administrator and authorized users.",
+      "type": "object",
+      "properties": {
+        "adminUids": {
+          "type": "array",
+          "description": "Bounded list containing the 1 administrator UID (max 1)."
+        },
+        "authorizedUserUids": {
+          "type": "array",
+          "description": "Bounded list of explicitly authorized user UIDs (max 30)."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["adminUids", "authorizedUserUids", "updatedByUid", "updatedAt"]
+    },
+    "Counter": {
+      "title": "Counter",
+      "description": "Atomic sequential number counter per year and correspondence type.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["incoming", "outgoing"]
+        },
+        "year": {
+          "type": "integer"
+        },
+        "lastNumber": {
+          "type": "integer"
+        },
+        "lastDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["type", "year", "lastNumber", "lastDate", "updatedByUid", "updatedAt"]
+    },
+    "IncomingLetter": {
+      "title": "IncomingLetter",
+      "description": "Surat masuk record with automated agenda number (000.5.8.1/xxx/110.66/YYYY) and digital disposition sheet.",
+      "type": "object",
+      "properties": {
+        "nomorAgenda": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "nomorUrut": {
+          "type": "integer"
+        },
+        "tahun": {
+          "type": "integer"
+        },
+        "bulan": {
+          "type": "integer"
+        },
+        "instansiPengirim": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "nomorSuratMasuk": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "tanggalSurat": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "tanggalDiterima": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "sifatSurat": {
+          "type": "string",
+          "enum": ["Biasa", "Penting", "Segera", "Rahasia"]
+        },
+        "judulSurat": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "ringkasan": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "penerimaDisposisi": {
+          "type": "array",
+          "description": "Bounded list of selected disposition recipient unit names (max 4)."
+        },
+        "isiDisposisi": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "statusDisposisi": {
+          "type": "string",
+          "enum": ["Menunggu Disposisi", "Didisposisikan", "Diproses", "Selesai"]
+        },
+        "catatanTindakLanjut": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "didisposisikanOleh": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "authorizedUids": {
+          "type": "array",
+          "description": "Bounded list of UIDs authorized to view this letter (max 40)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "nomorAgenda",
+        "nomorUrut",
+        "tahun",
+        "bulan",
+        "instansiPengirim",
+        "nomorSuratMasuk",
+        "tanggalSurat",
+        "tanggalDiterima",
+        "sifatSurat",
+        "judulSurat",
+        "ringkasan",
+        "penerimaDisposisi",
+        "isiDisposisi",
+        "statusDisposisi",
+        "catatanTindakLanjut",
+        "didisposisikanOleh",
+        "createdByUid",
+        "createdByName",
+        "authorizedUids",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OutgoingLetter": {
+      "title": "OutgoingLetter",
+      "description": "Surat keluar record with date-ordered automatic numbering.",
+      "type": "object",
+      "properties": {
+        "nomorSuratKeluar": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 100
+        },
+        "kodeKlasifikasi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "nomorUrut": {
+          "type": "integer"
+        },
+        "subNomor": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "tanggalSurat": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "tahun": {
+          "type": "integer"
+        },
+        "bulan": {
+          "type": "integer"
+        },
+        "tujuanInstansi": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "judulSurat": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "sifatSurat": {
+          "type": "string",
+          "enum": ["Biasa", "Penting", "Segera", "Rahasia"]
+        },
+        "penandatangan": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "statusSurat": {
+          "type": "string",
+          "enum": ["Terdaftar", "Terkirim", "Arsip"]
+        },
+        "keterangan": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "authorizedUids": {
+          "type": "array",
+          "description": "Bounded list of UIDs authorized to view this outgoing letter (max 40)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "nomorSuratKeluar",
+        "kodeKlasifikasi",
+        "nomorUrut",
+        "subNomor",
+        "tanggalSurat",
+        "tahun",
+        "bulan",
+        "tujuanInstansi",
+        "judulSurat",
+        "sifatSurat",
+        "penandatangan",
+        "statusSurat",
+        "keterangan",
+        "createdByUid",
+        "createdByName",
+        "authorizedUids",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DispositionNotification": {
+      "title": "DispositionNotification",
+      "description": "In-app real-time web notification generated automatically for disposition updates.",
+      "type": "object",
+      "properties": {
+        "recipientUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientUnit": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "letterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nomorAgenda": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "judulSurat": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "instansiPengirim": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "sifatSurat": {
+          "type": "string",
+          "enum": ["Biasa", "Penting", "Segera", "Rahasia"]
+        },
+        "isiDisposisi": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "isRead": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "recipientUid",
+        "recipientUnit",
+        "letterId",
+        "nomorAgenda",
+        "judulSurat",
+        "instansiPengirim",
+        "sifatSurat",
+        "isiDisposisi",
+        "createdByUid",
+        "createdByName",
+        "isRead",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/staffProfiles/{uid}": {
+      "schema": { "$ref": "#/entities/StaffProfile" },
+      "description": "Operational non-PII user access profile (1 administrator and explicitly authorized users)."
+    },
+    "/userPrivate/{uid}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Isolated PII document storing user email."
+    },
+    "/unitRouting/{docId}": {
+      "schema": { "$ref": "#/entities/UnitRouting" },
+      "description": "Singleton access list (docId='default') tracking the administrator and authorized UIDs."
+    },
+    "/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/Counter" },
+      "description": "Atomic sequential letter counters by year and correspondence type."
+    },
+    "/incomingLetters/{letterId}": {
+      "schema": { "$ref": "#/entities/IncomingLetter" },
+      "description": "Incoming letters and disposition sheets scoped to authorized users."
+    },
+    "/outgoingLetters/{letterId}": {
+      "schema": { "$ref": "#/entities/OutgoingLetter" },
+      "description": "Outgoing letters with date-ordered automatic numbering."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/DispositionNotification" },
+      "description": "Real-time in-app disposition notifications scoped per recipientUid."
+    }
+  }
+}
