@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -7,14 +7,12 @@ import {
   type User,
 } from 'firebase/auth';
 import {
-  Bell,
   FilePlus2,
   FileSpreadsheet,
   Inbox,
   LayoutDashboard,
   LogOut,
   Menu,
-  Send,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -22,9 +20,7 @@ import { BOOTSTRAP_ADMIN_EMAIL, auth } from './lib/firebase';
 import {
   ROLE_META,
   type CounterDoc,
-  type DispositionNotification,
   type IncomingLetter,
-  type OutgoingLetter,
   type StaffProfile,
   type UnitRouting,
   type UserPrivate,
@@ -35,9 +31,7 @@ import {
   subscribeToAllUsersForAdmin,
   subscribeToCounter,
   subscribeToIncomingLetters,
-  subscribeToMyNotifications,
   subscribeToMyProfile,
-  subscribeToOutgoingLetters,
   subscribeToUnitRouting,
 } from './services/firestoreService';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -45,15 +39,12 @@ import { LoginView } from './components/LoginView';
 import { PendingApprovalView } from './components/PendingApprovalView';
 import { OverviewView } from './components/OverviewView';
 import { IncomingLettersView } from './components/IncomingLettersView';
-import { OutgoingLettersView } from './components/OutgoingLettersView';
 import { MonthlyReportView } from './components/MonthlyReportView';
 import { AccessManagementView } from './components/AccessManagementView';
 import { IncomingLetterModal } from './components/IncomingLetterModal';
-import { OutgoingLetterModal } from './components/OutgoingLetterModal';
 import { DispositionSheetModal } from './components/DispositionSheetModal';
-import { NotificationDrawer } from './components/NotificationDrawer';
 
-type NavTab = 'overview' | 'incoming' | 'outgoing' | 'reports' | 'access';
+type NavTab = 'overview' | 'incoming' | 'reports' | 'access';
 
 function MainApplication() {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -64,14 +55,7 @@ function MainApplication() {
   const [profile, setProfile] = useState<StaffProfile | null>(null);
   const [routing, setRouting] = useState<UnitRouting | null>(null);
   const [incomingLetters, setIncomingLetters] = useState<IncomingLetter[]>([]);
-  const [outgoingLetters, setOutgoingLetters] = useState<OutgoingLetter[]>([]);
-  const [notifications, setNotifications] = useState<DispositionNotification[]>(
-    []
-  );
   const [incomingCounter, setIncomingCounter] = useState<CounterDoc | null>(
-    null
-  );
-  const [outgoingCounter, setOutgoingCounter] = useState<CounterDoc | null>(
     null
   );
   const [allProfiles, setAllProfiles] = useState<StaffProfile[]>([]);
@@ -82,14 +66,11 @@ function MainApplication() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [incomingModalOpen, setIncomingModalOpen] = useState(false);
-  const [outgoingModalOpen, setOutgoingModalOpen] = useState(false);
-  const [notifDrawerOpen, setNotifDrawerOpen] = useState(false);
   const [selectedIncoming, setSelectedIncoming] =
     useState<IncomingLetter | null>(null);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
-  const prevNotifCountRef = useRef<number | null>(null);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -101,7 +82,6 @@ function MainApplication() {
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
 
-  // 1. Auth listener & initial profile bootstrap
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
@@ -117,8 +97,6 @@ function MainApplication() {
       } else {
         setProfile(null);
         setIncomingLetters([]);
-        setOutgoingLetters([]);
-        setNotifications([]);
         setRouting(null);
       }
       setAuthReady(true);
@@ -126,7 +104,6 @@ function MainApplication() {
     return () => unsub();
   }, []);
 
-  // 2. Profile subscription
   useEffect(() => {
     if (!firebaseUser) return;
     const unsub = subscribeToMyProfile(firebaseUser.uid, (p) => {
@@ -135,14 +112,15 @@ function MainApplication() {
     return () => unsub();
   }, [firebaseUser]);
 
-  // 3. Operational subscriptions once user is active
   const isBootstrapAdmin =
     Boolean(firebaseUser?.emailVerified) &&
-    firebaseUser?.email === BOOTSTRAP_ADMIN_EMAIL;
-  const isActiveStaff = Boolean(profile?.active && profile?.role !== 'pending');
+    firebaseUser?.email?.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL;
+  const isActiveStaff =
+    isBootstrapAdmin || Boolean(profile?.active && profile?.role !== 'pending');
   const canManageLetters =
-    isActiveStaff &&
-    (profile?.role === 'admin' || profile?.role === 'authorized');
+    isBootstrapAdmin ||
+    (isActiveStaff &&
+      (profile?.role === 'admin' || profile?.role === 'authorized'));
 
   useEffect(() => {
     if (!firebaseUser || !isActiveStaff) {
@@ -152,7 +130,6 @@ function MainApplication() {
 
     setDataLoading(true);
     const currentYear = new Date().getFullYear();
-
     const unsubs: (() => void)[] = [];
 
     unsubs.push(subscribeToUnitRouting((r) => setRouting(r)));
@@ -162,38 +139,10 @@ function MainApplication() {
         setDataLoading(false);
       })
     );
-    unsubs.push(
-      subscribeToMyNotifications(firebaseUser.uid, (notifs) => {
-        const unread = notifs.filter((n) => !n.isRead).length;
-        if (
-          prevNotifCountRef.current !== null &&
-          unread > prevNotifCountRef.current
-        ) {
-          const newest = notifs.find((n) => !n.isRead);
-          if (newest) {
-            setToastMessage(
-              `Disposisi Baru (${newest.nomorAgenda}): ${newest.judulSurat}`
-            );
-          }
-        }
-        prevNotifCountRef.current = unread;
-        setNotifications(notifs);
-      })
-    );
 
     if (canManageLetters) {
       unsubs.push(
-        subscribeToOutgoingLetters(
-          firebaseUser.uid,
-          isBootstrapAdmin,
-          (list) => setOutgoingLetters(list)
-        )
-      );
-      unsubs.push(
         subscribeToCounter(`sm_${currentYear}`, (c) => setIncomingCounter(c))
-      );
-      unsubs.push(
-        subscribeToCounter(`sk_${currentYear}`, (c) => setOutgoingCounter(c))
       );
     }
 
@@ -238,7 +187,7 @@ function MainApplication() {
     setSeeding(true);
     try {
       await seedSampleCorrespondenceData(profile, routing);
-      showToast('Contoh data surat masuk, disposisi & surat keluar dimuat.');
+      showToast('Contoh data surat masuk & disposisi berhasil dimuat.');
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : 'Gagal memuat data contoh.'
@@ -257,7 +206,6 @@ function MainApplication() {
           label: 'Surat Masuk & Disposisi',
           icon: Inbox,
         },
-        { id: 'outgoing', label: 'Surat Keluar', icon: Send },
         {
           id: 'reports',
           label: 'Laporan Bulanan',
@@ -292,7 +240,7 @@ function MainApplication() {
     );
   }
 
-  if (!profile.active || profile.role === 'pending') {
+  if (!isBootstrapAdmin && (!profile.active || profile.role === 'pending')) {
     return (
       <PendingApprovalView
         profile={profile}
@@ -302,7 +250,6 @@ function MainApplication() {
     );
   }
 
-  const unreadNotifCount = notifications.filter((n) => !n.isRead).length;
   const activeTabTitle =
     navItems.find((i) => i.id === activeTab)?.label ?? 'Ringkasan';
 
@@ -451,7 +398,6 @@ function MainApplication() {
 
       {/* Main Content Viewport */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Bar */}
         <header className="no-print bg-white border-b border-slate-200 px-4 sm:px-8 py-3.5 flex items-center justify-between gap-4 sticky top-0 z-30">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -479,43 +425,19 @@ function MainApplication() {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setNotifDrawerOpen(true)}
-              className="relative inline-flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap"
-              aria-label="Buka notifikasi disposisi"
-            >
-              <Bell className="w-4 h-4 text-slate-600" />
-              <span className="hidden sm:inline">Notifikasi</span>
-              {unreadNotifCount > 0 && (
-                <span className="font-mono tabular-nums text-xs font-bold text-emerald-800">
-                  ({unreadNotifCount})
-                </span>
-              )}
-            </button>
-
             {canManageLetters && (
               <button
                 type="button"
-                onClick={() =>
-                  activeTab === 'outgoing'
-                    ? setOutgoingModalOpen(true)
-                    : setIncomingModalOpen(true)
-                }
+                onClick={() => setIncomingModalOpen(true)}
                 className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 <FilePlus2 className="w-4 h-4" />
-                <span>
-                  {activeTab === 'outgoing'
-                    ? 'Nomor Surat Keluar'
-                    : 'Catat Surat Masuk'}
-                </span>
+                <span>Catat Surat Masuk</span>
               </button>
             )}
           </div>
         </header>
 
-        {/* Real-Time Feedback Banner */}
         {toastMessage && (
           <div className="no-print mx-4 sm:mx-8 mt-4 p-3.5 rounded-lg bg-emerald-900 text-white text-xs font-medium flex items-center justify-between gap-4">
             <span>{toastMessage}</span>
@@ -530,19 +452,14 @@ function MainApplication() {
           </div>
         )}
 
-        {/* Active View */}
         <main className="no-print flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto">
           {activeTab === 'overview' && (
             <OverviewView
               currentProfile={profile}
               incomingLetters={incomingLetters}
-              outgoingLetters={outgoingLetters}
-              notifications={notifications}
               incomingCounter={incomingCounter}
-              outgoingCounter={outgoingCounter}
               onNavigate={(t) => setActiveTab(t)}
               onOpenNewIncoming={() => setIncomingModalOpen(true)}
-              onOpenNewOutgoing={() => setOutgoingModalOpen(true)}
               onSelectIncoming={(letter) => setSelectedIncoming(letter)}
             />
           )}
@@ -559,20 +476,9 @@ function MainApplication() {
             />
           )}
 
-          {activeTab === 'outgoing' && canManageLetters && (
-            <OutgoingLettersView
-              letters={outgoingLetters}
-              loading={dataLoading}
-              currentProfile={profile}
-              onOpenNewModal={() => setOutgoingModalOpen(true)}
-              onFeedback={showToast}
-            />
-          )}
-
           {activeTab === 'reports' && (
             <MonthlyReportView
               incomingLetters={incomingLetters}
-              outgoingLetters={outgoingLetters}
               currentProfile={profile}
               onDownloaded={showToast}
             />
@@ -589,7 +495,6 @@ function MainApplication() {
         </main>
       </div>
 
-      {/* Modals & Drawers */}
       <IncomingLetterModal
         isOpen={incomingModalOpen}
         onClose={() => setIncomingModalOpen(false)}
@@ -601,38 +506,12 @@ function MainApplication() {
         }
       />
 
-      <OutgoingLetterModal
-        isOpen={outgoingModalOpen}
-        onClose={() => setOutgoingModalOpen(false)}
-        currentProfile={profile}
-        routing={routing}
-        outgoingLetters={outgoingLetters}
-        outgoingCounter={outgoingCounter}
-        onSuccess={(noKeluar) =>
-          showToast(`Nomor Surat Keluar diterbitkan: ${noKeluar}`)
-        }
-      />
-
       <DispositionSheetModal
         letter={selectedIncoming}
         onClose={() => setSelectedIncoming(null)}
         currentProfile={profile}
         routing={routing}
         onUpdated={showToast}
-      />
-
-      <NotificationDrawer
-        isOpen={notifDrawerOpen}
-        onClose={() => setNotifDrawerOpen(false)}
-        notifications={notifications}
-        onSelectLetter={(letterId) => {
-          const target = incomingLetters.find((l) => l.id === letterId);
-          if (target) {
-            setSelectedIncoming(target);
-          } else {
-            setActiveTab('incoming');
-          }
-        }}
       />
     </div>
   );

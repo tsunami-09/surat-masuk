@@ -1,23 +1,20 @@
 import {
   ArrowRight,
-  Bell,
+  CheckCircle2,
+  Clock,
   FilePlus2,
   FileSpreadsheet,
   Inbox,
-  Send,
 } from 'lucide-react';
 import {
   DISPOSITION_UNITS,
   type CounterDoc,
-  type DispositionNotification,
   type IncomingLetter,
-  type OutgoingLetter,
   type StaffProfile,
 } from '../types/correspondence';
 import {
   formatAgendaNumber,
   formatIndonesianDate,
-  formatOutgoingNumber,
   getTodayISO,
   parseDateParts,
 } from '../lib/numbering';
@@ -26,29 +23,21 @@ import { SifatSuratLabel, StatusDisposisiLabel } from './StatusText';
 interface OverviewViewProps {
   currentProfile: StaffProfile;
   incomingLetters: IncomingLetter[];
-  outgoingLetters: OutgoingLetter[];
-  notifications: DispositionNotification[];
   incomingCounter: CounterDoc | null;
-  outgoingCounter: CounterDoc | null;
-  onNavigate: (tab: 'incoming' | 'outgoing' | 'reports') => void;
+  onNavigate: (tab: 'incoming' | 'reports') => void;
   onOpenNewIncoming: () => void;
-  onOpenNewOutgoing: () => void;
   onSelectIncoming: (letter: IncomingLetter) => void;
 }
 
 export function OverviewView({
   currentProfile,
   incomingLetters,
-  outgoingLetters,
-  notifications,
   incomingCounter,
-  outgoingCounter,
   onNavigate,
   onOpenNewIncoming,
-  onOpenNewOutgoing,
   onSelectIncoming,
 }: OverviewViewProps) {
-  const isTuOrAdmin =
+  const canManageLetters =
     currentProfile.role === 'admin' || currentProfile.role === 'authorized';
   const today = getTodayISO();
   const { year, month } = parseDateParts(today);
@@ -59,18 +48,16 @@ export function OverviewView({
     year
   );
 
-  const nextOutgoingPreview = formatOutgoingNumber(
-    '421',
-    (outgoingCounter?.year === year ? outgoingCounter.lastNumber : 0) + 1,
-    '',
-    month,
-    year
-  );
-
-  const pendingDispositionCount = incomingLetters.filter(
-    (l) => l.statusDisposisi !== 'Selesai'
+  const needDispositionCount = incomingLetters.filter(
+    (l) => l.statusDisposisi === 'Menunggu Disposisi'
   ).length;
-  const unreadNotifications = notifications.filter((n) => !n.isRead).length;
+  const activeDispositionCount = incomingLetters.filter(
+    (l) =>
+      l.statusDisposisi === 'Didisposisikan' || l.statusDisposisi === 'Diproses'
+  ).length;
+  const completedDispositionCount = incomingLetters.filter(
+    (l) => l.statusDisposisi === 'Selesai'
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -84,13 +71,13 @@ export function OverviewView({
             Selamat Datang, {currentProfile.displayName}
           </h2>
           <p className="text-sm text-slate-600 mt-1 max-w-2xl leading-relaxed">
-            {isTuOrAdmin
-              ? 'Kelola penomoran agenda surat masuk, penomoran surat keluar sesuai urutan tanggal, serta disposisi daring secara real-time.'
-              : 'Pantau surat masuk yang didisposisikan ke unit Anda, perbarui catatan tindak lanjut, dan terima notifikasi web otomatis.'}
+            Kelola pencatatan surat masuk, penomoran agenda otomatis (
+            <span className="font-mono">{nextAgendaPreview}</span>), serta
+            lembar disposisi daring secara real-time.
           </p>
         </div>
 
-        {isTuOrAdmin && (
+        {canManageLetters && (
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <button
               type="button"
@@ -99,14 +86,6 @@ export function OverviewView({
             >
               <FilePlus2 className="w-4 h-4" />
               Catat Surat Masuk
-            </button>
-            <button
-              type="button"
-              onClick={onOpenNewOutgoing}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-slate-800 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap"
-            >
-              <Send className="w-4 h-4 text-emerald-800" />
-              Nomor Surat Keluar
             </button>
           </div>
         )}
@@ -122,67 +101,47 @@ export function OverviewView({
           <p className="font-mono tabular-nums text-2xl font-bold text-slate-900 mt-2">
             {incomingLetters.length}
           </p>
-          {isTuOrAdmin && (
-            <p className="text-xs text-slate-500 mt-1 font-mono tabular-nums truncate">
-              Berikutnya: {nextAgendaPreview}
-            </p>
-          )}
+          <p className="text-xs text-slate-500 mt-1 font-mono tabular-nums truncate">
+            Berikutnya: {nextAgendaPreview}
+          </p>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Disposisi Aktif</span>
-            <ArrowRight className="w-4 h-4 text-amber-600" />
+            <span>Perlu Disposisi</span>
+            <Clock className="w-4 h-4 text-amber-600" />
           </div>
           <p className="font-mono tabular-nums text-2xl font-bold text-amber-700 mt-2">
-            {pendingDispositionCount}
+            {needDispositionCount}
           </p>
           <p className="text-xs text-slate-500 mt-1">
-            Menunggu / sedang ditindaklanjuti
+            Menunggu penentuan disposisi
           </p>
         </div>
 
-        {isTuOrAdmin ? (
-          <div className="bg-white border border-slate-200 rounded-xl p-5">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Register Surat Keluar</span>
-              <Send className="w-4 h-4 text-slate-400" />
-            </div>
-            <p className="font-mono tabular-nums text-2xl font-bold text-slate-900 mt-2">
-              {outgoingLetters.length}
-            </p>
-            <p className="text-xs text-slate-500 mt-1 font-mono tabular-nums truncate">
-              Berikutnya: {nextOutgoingPreview}
-            </p>
+        <div className="bg-white border border-slate-200 rounded-xl p-5">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>Sudah Didisposisi</span>
+            <ArrowRight className="w-4 h-4 text-sky-700" />
           </div>
-        ) : (
-          <div className="bg-white border border-slate-200 rounded-xl p-5">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-              <span>Disposisi Selesai</span>
-              <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
-            </div>
-            <p className="font-mono tabular-nums text-2xl font-bold text-emerald-700 mt-2">
-              {
-                incomingLetters.filter((l) => l.statusDisposisi === 'Selesai')
-                  .length
-              }
-            </p>
-            <p className="text-xs text-slate-500 mt-1">
-              Telah selesai ditindaklanjuti
-            </p>
-          </div>
-        )}
+          <p className="font-mono tabular-nums text-2xl font-bold text-sky-800 mt-2">
+            {activeDispositionCount}
+          </p>
+          <p className="text-xs text-slate-500 mt-1">
+            Didisposisikan / sedang diproses
+          </p>
+        </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Notifikasi Disposisi Web</span>
-            <Bell className="w-4 h-4 text-emerald-700" />
+            <span>Disposisi Selesai</span>
+            <CheckCircle2 className="w-4 h-4 text-emerald-700" />
           </div>
-          <p className="font-mono tabular-nums text-2xl font-bold text-emerald-800 mt-2">
-            {unreadNotifications}
+          <p className="font-mono tabular-nums text-2xl font-bold text-emerald-700 mt-2">
+            {completedDispositionCount}
           </p>
           <p className="text-xs text-slate-500 mt-1">
-            Belum dibaca ({notifications.length} total)
+            Telah selesai ditindaklanjuti
           </p>
         </div>
       </div>
@@ -205,7 +164,7 @@ export function OverviewView({
 
           {incomingLetters.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">
-              Belum ada surat masuk yang tersedia untuk akun Anda.
+              Belum ada surat masuk yang tercatat.
             </div>
           ) : (
             <div className="divide-y divide-slate-100">

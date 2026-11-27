@@ -285,7 +285,7 @@ export function IncomingLetterModal({
           <div className="pt-4 border-t border-slate-200">
             <div className="flex items-center justify-between gap-2 mb-2">
               <label className="text-xs font-semibold text-slate-800">
-                Penerima Disposisi (Opsional — Memicu Notifikasi Web Otomatis)
+                Penerima Disposisi (Opsional)
               </label>
               <span className="text-xs text-slate-500">
                 Dapat diisi sekarang atau menyusul

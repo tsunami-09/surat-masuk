@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react';
-import { FilePlus2, Inbox, Search, Sparkles } from 'lucide-react';
+import { FilePlus2, Inbox, RotateCcw, Search, Sparkles } from 'lucide-react';
 import {
   SIFAT_SURAT_OPTIONS,
-  STATUS_DISPOSISI_OPTIONS,
   type IncomingLetter,
   type SifatSurat,
   type StaffProfile,
-  type StatusDisposisi,
 } from '../types/correspondence';
 import { formatIndonesianDate } from '../lib/numbering';
 import { SifatSuratLabel, StatusDisposisiLabel } from './StatusText';
@@ -31,7 +29,6 @@ export function IncomingLettersView({
   seeding,
 }: IncomingLettersViewProps) {
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | StatusDisposisi>('ALL');
   const [sifatFilter, setSifatFilter] = useState<'ALL' | SifatSurat>('ALL');
 
   const canCreate =
@@ -40,9 +37,6 @@ export function IncomingLettersView({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return letters.filter((item) => {
-      if (statusFilter !== 'ALL' && item.statusDisposisi !== statusFilter) {
-        return false;
-      }
       if (sifatFilter !== 'ALL' && item.sifatSurat !== sifatFilter) {
         return false;
       }
@@ -55,47 +49,27 @@ export function IncomingLettersView({
         item.penerimaDisposisi.some((u) => u.toLowerCase().includes(q))
       );
     });
-  }, [letters, search, statusFilter, sifatFilter]);
+  }, [letters, search, sifatFilter]);
+
+  const hasActiveFilter = search.trim() !== '' || sifatFilter !== 'ALL';
+
+  const handleResetFilters = () => {
+    setSearch('');
+    setSifatFilter('ALL');
+  };
 
   return (
     <div className="space-y-5">
-      {/* Toolbar & Segmented Status Filter */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg">
-          <button
-            type="button"
-            onClick={() => setStatusFilter('ALL')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-              statusFilter === 'ALL'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Semua ({letters.length})
-          </button>
-          {STATUS_DISPOSISI_OPTIONS.map((status) => {
-            const count = letters.filter(
-              (l) => l.statusDisposisi === status
-            ).length;
-            return (
-              <button
-                key={status}
-                type="button"
-                onClick={() => setStatusFilter(status)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                  statusFilter === status
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {status} ({count})
-              </button>
-            );
-          })}
+      {/* Toolbar */}
+      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="text-xs font-medium text-slate-600 tabular-nums">
+          {hasActiveFilter && !loading
+            ? `Menampilkan ${filtered.length} dari ${letters.length} surat masuk`
+            : `Total ${letters.length} surat masuk tercatat`}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative flex-1 sm:w-64">
+          <div className="relative flex-1 min-w-[220px] sm:w-72">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="search"
@@ -121,6 +95,17 @@ export function IncomingLettersView({
               </option>
             ))}
           </select>
+
+          {hasActiveFilter && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset
+            </button>
+          )}
         </div>
       </div>
 
@@ -141,16 +126,16 @@ export function IncomingLettersView({
             <h3 className="font-display text-base font-semibold text-slate-900">
               {letters.length === 0
                 ? 'Belum ada surat masuk tercatat'
-                : 'Tidak ada surat yang cocok dengan filter'}
+                : 'Tidak ada surat yang cocok dengan pencarian'}
             </h3>
             <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto leading-relaxed">
               {letters.length === 0
                 ? canCreate
                   ? 'Catat surat masuk pertama untuk menerbitkan nomor agenda otomatis dan menyalurkan lembar disposisi secara real-time.'
-                  : 'Surat masuk yang didisposisikan ke unit jabatan Anda akan tampil otomatis di daftar ini.'
-                : 'Ubah kata kunci pencarian atau pilih status disposisi lain.'}
+                  : 'Surat masuk yang dicatat akan tampil otomatis di daftar ini.'
+                : 'Ubah kata kunci pencarian atau pilih sifat surat lainnya.'}
             </p>
-            {letters.length === 0 && canCreate && (
+            {letters.length === 0 && canCreate ? (
               <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
@@ -172,6 +157,19 @@ export function IncomingLettersView({
                   </button>
                 )}
               </div>
+            ) : (
+              hasActiveFilter && (
+                <div className="mt-4">
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Tampilkan Semua Surat
+                  </button>
+                </div>
+              )
             )}
           </div>
         ) : (

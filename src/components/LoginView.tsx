@@ -66,16 +66,16 @@ export function LoginView({ onSignIn, loading, error }: LoginViewProps) {
       <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-12 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-12 items-stretch">
         <div className="lg:col-span-7 flex flex-col justify-center">
           <p className="text-xs font-medium text-emerald-800 mb-3">
-            Sistem Administrasi Persuratan Daring · UPT Pelatihan Pertanian
+            Sistem Agenda Surat Masuk & Disposisi · UPT Pelatihan Pertanian
           </p>
           <h1 className="font-display text-3xl lg:text-4xl font-bold text-slate-900 tracking-tight leading-tight mb-5 text-balance">
-            Penomoran Agenda Otomatis, Disposisi Real-Time, dan Ekspor Dokumen Terpadu.
+            Penomoran Agenda Surat Masuk Otomatis, Disposisi Real-Time, dan Ekspor Dokumen Terpadu.
           </h1>
           <p className="text-base text-slate-600 leading-relaxed max-w-2xl mb-8">
             Dirancang untuk tenaga administrasi UPT Pelatihan Pertanian agar
-            penomoran agenda surat masuk (<span className="font-mono">000.5.8.1/xxx/110.66/2026</span>)
-            dan penomoran surat keluar sesuai urutan tanggal tetap berjalan lancar
-            secara daring maupun saat WFH.
+            pencatatan surat masuk dan penerbitan nomor agenda (
+            <span className="font-mono">000.5.8.1/xxx/110.66/2026</span>) tetap
+            berjalan lancar secara daring maupun saat WFH.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-6 border-t border-slate-200">
@@ -83,11 +83,11 @@ export function LoginView({ onSignIn, loading, error }: LoginViewProps) {
               <Clock className="w-5 h-5 text-emerald-800 shrink-0 mt-0.5" />
               <div>
                 <h2 className="text-sm font-semibold text-slate-900">
-                  Format Agenda & Surat Keluar Otomatis
+                  Penomoran Agenda Otomatis
                 </h2>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Nomor agenda 000.5.8.1/xxx/110.66/2026 dan surat keluar sesuai
-                  urutan tanggal terbentuk otomatis bebas duplikasi.
+                  Nomor agenda 000.5.8.1/xxx/110.66/2026 diterbitkan otomatis
+                  secara berurutan tanpa duplikasi.
                 </p>
               </div>
             </div>
@@ -96,11 +96,11 @@ export function LoginView({ onSignIn, loading, error }: LoginViewProps) {
               <FileText className="w-5 h-5 text-emerald-800 shrink-0 mt-0.5" />
               <div>
                 <h2 className="text-sm font-semibold text-slate-900">
-                  Cetak & Draft Lembar Disposisi (.docx)
+                  Cetak & Unduh Lembar Disposisi (PDF & DOC)
                 </h2>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Lembar disposisi dapat dicetak langsung atau diunduh sebagai
-                  draft dokumen Word (.docx), disertai notifikasi web otomatis.
+                  Lembar disposisi dapat dicetak langsung atau diunduh dalam
+                  format PDF (.pdf) dan Word (.doc/.docx).
                 </p>
               </div>
             </div>
@@ -125,8 +125,8 @@ export function LoginView({ onSignIn, loading, error }: LoginViewProps) {
                   Laporan Bulanan Siap Unduh (.xlsx)
                 </h2>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Rekapitulasi surat masuk, disposisi, dan surat keluar tersusun rapi
-                  dalam file Excel kapan saja.
+                  Rekapitulasi surat masuk dan disposisi tersusun rapi dalam file
+                  Excel yang siap diunduh kapan saja.
                 </p>
               </div>
             </div>

@@ -3,7 +3,6 @@ import { Download, FileSpreadsheet } from 'lucide-react';
 import {
   DISPOSITION_UNITS,
   type IncomingLetter,
-  type OutgoingLetter,
   type StaffProfile,
 } from '../types/correspondence';
 import { exportMonthlyReportToExcel } from '../lib/excelExport';
@@ -16,14 +15,12 @@ import { StatusDisposisiLabel } from './StatusText';
 
 interface MonthlyReportViewProps {
   incomingLetters: IncomingLetter[];
-  outgoingLetters: OutgoingLetter[];
   currentProfile: StaffProfile;
   onDownloaded: (filename: string) => void;
 }
 
 export function MonthlyReportView({
   incomingLetters,
-  outgoingLetters,
   currentProfile,
   onDownloaded,
 }: MonthlyReportViewProps) {
@@ -36,9 +33,8 @@ export function MonthlyReportView({
   const availableYears = useMemo(() => {
     const years = new Set<number>([now.getFullYear()]);
     incomingLetters.forEach((l) => years.add(l.tahun));
-    outgoingLetters.forEach((l) => years.add(l.tahun));
     return Array.from(years).sort((a, b) => b - a);
-  }, [incomingLetters, outgoingLetters, now]);
+  }, [incomingLetters, now]);
 
   const filteredIncoming = useMemo(() => {
     return incomingLetters.filter((l) => {
@@ -48,15 +44,6 @@ export function MonthlyReportView({
       return true;
     });
   }, [incomingLetters, selectedMonth, selectedYear]);
-
-  const filteredOutgoing = useMemo(() => {
-    return outgoingLetters.filter((l) => {
-      const { year, month } = parseDateParts(l.tanggalSurat);
-      if (year !== selectedYear) return false;
-      if (selectedMonth !== 0 && month !== selectedMonth) return false;
-      return true;
-    });
-  }, [outgoingLetters, selectedMonth, selectedYear]);
 
   const unitSummary = useMemo(() => {
     return DISPOSITION_UNITS.map((unit) => {
@@ -82,7 +69,6 @@ export function MonthlyReportView({
       month: selectedMonth,
       year: selectedYear,
       incomingLetters: filteredIncoming,
-      outgoingLetters: filteredOutgoing,
       generatedBy: currentProfile.displayName,
     });
     onDownloaded(`Laporan Excel berhasil diunduh: ${filename}`);
@@ -90,7 +76,6 @@ export function MonthlyReportView({
 
   return (
     <div className="space-y-6">
-      {/* Filter & Export Control Bar */}
       <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <div>
@@ -149,6 +134,32 @@ export function MonthlyReportView({
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-5">
           <p className="text-xs font-medium text-slate-500">
+            Menunggu Disposisi
+          </p>
+          <p className="font-mono tabular-nums text-2xl font-bold text-slate-700 mt-1">
+            {
+              filteredIncoming.filter(
+                (l) => l.statusDisposisi === 'Menunggu Disposisi'
+              ).length
+            }
+          </p>
+        </div>
+        <div className="bg-white border border-slate-200 rounded-xl p-5">
+          <p className="text-xs font-medium text-slate-500">
+            Didisposisikan / Diproses
+          </p>
+          <p className="font-mono tabular-nums text-2xl font-bold text-amber-700 mt-1">
+            {
+              filteredIncoming.filter(
+                (l) =>
+                  l.statusDisposisi === 'Didisposisikan' ||
+                  l.statusDisposisi === 'Diproses'
+              ).length
+            }
+          </p>
+        </div>
+        <div className="bg-white border border-slate-200 rounded-xl p-5">
+          <p className="text-xs font-medium text-slate-500">
             Disposisi Selesai
           </p>
           <p className="font-mono tabular-nums text-2xl font-bold text-emerald-700 mt-1">
@@ -156,25 +167,6 @@ export function MonthlyReportView({
               filteredIncoming.filter((l) => l.statusDisposisi === 'Selesai')
                 .length
             }
-          </p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs font-medium text-slate-500">
-            Menunggu / Diproses
-          </p>
-          <p className="font-mono tabular-nums text-2xl font-bold text-amber-700 mt-1">
-            {
-              filteredIncoming.filter((l) => l.statusDisposisi !== 'Selesai')
-                .length
-            }
-          </p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <p className="text-xs font-medium text-slate-500">
-            Total Surat Keluar
-          </p>
-          <p className="font-mono tabular-nums text-2xl font-bold text-slate-900 mt-1">
-            {filteredOutgoing.length}
           </p>
         </div>
       </div>

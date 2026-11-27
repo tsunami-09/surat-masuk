@@ -10,8 +10,6 @@ export type StatusDisposisi =
   | 'Diproses'
   | 'Selesai';
 
-export type StatusSuratKeluar = 'Terdaftar' | 'Terkirim' | 'Arsip';
-
 export const DISPOSITION_UNITS = [
   'Kepala Sub Bag Tata Usaha',
   'Kepala Seksi Pelatihan',
@@ -35,12 +33,6 @@ export const STATUS_DISPOSISI_OPTIONS: StatusDisposisi[] = [
   'Selesai',
 ];
 
-export const STATUS_SURAT_KELUAR_OPTIONS: StatusSuratKeluar[] = [
-  'Terdaftar',
-  'Terkirim',
-  'Arsip',
-];
-
 export const ROLE_META: Record<
   StaffRole,
   { label: string; unitLabel: string; description: string }
@@ -49,13 +41,13 @@ export const ROLE_META: Record<
     label: 'Tenaga Administrasi Utama',
     unitLabel: 'Tenaga Administrasi UPT Pelatihan Pertanian',
     description:
-      'Pengelola utama sistem: mencatat & memberi nomor surat, mengelola lembar disposisi, mengunduh laporan Excel/Word, dan memberikan atau mencabut akses pengguna.',
+      'Pengelola utama sistem: mencatat & memberi nomor agenda surat masuk, mengelola lembar disposisi, mengunduh laporan Excel/Word, dan memberikan atau mencabut akses pengguna.',
   },
   authorized: {
     label: 'Pengguna Diberi Akses',
     unitLabel: 'Pengguna Terdaftar UPT Pelatihan Pertanian',
     description:
-      'Pengguna yang diberi izin oleh Tenaga Administrasi untuk mengakses sistem persuratan, disposisi, notifikasi web, dan laporan bulanan.',
+      'Pengguna yang diberi izin oleh Tenaga Administrasi untuk mengakses surat masuk, disposisi, dan laporan bulanan.',
   },
   pending: {
     label: 'Belum Diberi Akses',
@@ -64,16 +56,6 @@ export const ROLE_META: Record<
       'Akun belum diberikan akses oleh Tenaga Administrasi Utama dan tidak dapat melihat atau mengubah dokumen.',
   },
 };
-
-export const KLASIFIKASI_SURAT_OPTIONS = [
-  { code: '005', label: '005 — Undangan' },
-  { code: '090', label: '090 — Perjalanan Dinas' },
-  { code: '421', label: '421 — Pendidikan & Pelatihan' },
-  { code: '520', label: '520 — Pertanian & Penyuluhan' },
-  { code: '800', label: '800 — Kepegawaian' },
-  { code: '900', label: '900 — Keuangan' },
-  { code: '000', label: '000 — Umum / Tata Usaha' },
-];
 
 export const DISPOSITION_INSTRUCTION_PRESETS = [
   'Untuk diketahui dan ditindaklanjuti sesuai ketentuan.',
@@ -91,9 +73,6 @@ export const FIELD_LIMITS = {
   ringkasanMax: 1000,
   isiDisposisiMax: 1000,
   catatanMax: 1000,
-  keteranganMax: 500,
-  penandatanganMax: 120,
-  kodeKlasifikasiMax: 30,
   displayNameMax: 120,
 } as const;
 
@@ -124,7 +103,7 @@ export interface UnitRouting {
 }
 
 export interface CounterDoc {
-  type: 'incoming' | 'outgoing';
+  type: 'incoming';
   year: number;
   lastNumber: number;
   lastDate: string;
@@ -155,42 +134,4 @@ export interface IncomingLetter {
   authorizedUids: string[];
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
-}
-
-export interface OutgoingLetter {
-  id: string;
-  nomorSuratKeluar: string;
-  kodeKlasifikasi: string;
-  nomorUrut: number;
-  subNomor: string;
-  tanggalSurat: string;
-  tahun: number;
-  bulan: number;
-  tujuanInstansi: string;
-  judulSurat: string;
-  sifatSurat: SifatSurat;
-  penandatangan: string;
-  statusSurat: StatusSuratKeluar;
-  keterangan: string;
-  createdByUid: string;
-  createdByName: string;
-  authorizedUids: string[];
-  createdAt?: Timestamp | null;
-  updatedAt?: Timestamp | null;
-}
-
-export interface DispositionNotification {
-  id: string;
-  recipientUid: string;
-  recipientUnit: string;
-  letterId: string;
-  nomorAgenda: string;
-  judulSurat: string;
-  instansiPengirim: string;
-  sifatSurat: SifatSurat;
-  isiDisposisi: string;
-  createdByUid: string;
-  createdByName: string;
-  isRead: boolean;
-  createdAt?: Timestamp | null;
 }

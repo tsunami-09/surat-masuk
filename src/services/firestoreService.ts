@@ -21,7 +21,6 @@ import {
   handleFirestoreError,
 } from '../lib/firebase';
 import {
-  computeChronologicalOutgoingNumber,
   formatAgendaNumber,
   getTodayISO,
   parseDateParts,
@@ -30,15 +29,12 @@ import {
   FIELD_LIMITS,
   ROLE_META,
   type CounterDoc,
-  type DispositionNotification,
   type DispositionUnit,
   type IncomingLetter,
-  type OutgoingLetter,
   type SifatSurat,
   type StaffProfile,
   type StaffRole,
   type StatusDisposisi,
-  type StatusSuratKeluar,
   type UnitRouting,
   type UserPrivate,
 } from '../types/correspondence';
@@ -76,7 +72,10 @@ export async function ensureUserBootstrap(user: User): Promise<StaffProfile> {
   const profileRef = doc(db, 'staffProfiles', user.uid);
   const privateRef = doc(db, 'userPrivate', user.uid);
   const isBootstrap =
-    Boolean(user.emailVerified) && user.email === BOOTSTRAP_ADMIN_EMAIL;
+    Boolean(user.emailVerified) &&
+    user.email?.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL;
+
+  let currentPath = `staffProfiles/${user.uid}`;
 
   try {
     const profileSnap = await getDoc(profileRef);
@@ -84,6 +83,16 @@ export async function ensureUserBootstrap(user: User): Promise<StaffProfile> {
       user.displayName || user.email?.split('@')[0] || 'Pengguna UPT',
       FIELD_LIMITS.displayNameMax
     );
+
+    const allowedProfileKeys = new Set([
+      'uid',
+      'displayName',
+      'role',
+      'unitLabel',
+      'active',
+      'createdAt',
+      'updatedAt',
+    ]);
 
     let profile: StaffProfile;
     if (!profileSnap.exists()) {
@@ -107,9 +116,46 @@ export async function ensureUserBootstrap(user: User): Promise<StaffProfile> {
         active,
       };
     } else {
-      profile = profileSnap.data() as StaffProfile;
+      const rawData = profileSnap.data();
+      profile = rawData as StaffProfile;
+      const hasUnexpectedKeys = Object.keys(rawData).some(
+        (k) => !allowedProfileKeys.has(k)
+      );
+      const needsRepair =
+        isBootstrap &&
+        (profile.role !== 'admin' ||
+          !profile.active ||
+          profile.uid !== user.uid ||
+          profile.unitLabel !== ROLE_META.admin.unitLabel ||
+          !rawData.createdAt ||
+          hasUnexpectedKeys);
+      if (needsRepair) {
+        await setDoc(profileRef, {
+          uid: user.uid,
+          displayName: clampStr(
+            profile.displayName || displayName,
+            FIELD_LIMITS.displayNameMax
+          ),
+          role: 'admin',
+          unitLabel: ROLE_META.admin.unitLabel,
+          active: true,
+          createdAt: rawData.createdAt ?? serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        profile = {
+          uid: user.uid,
+          displayName: clampStr(
+            profile.displayName || displayName,
+            FIELD_LIMITS.displayNameMax
+          ),
+          role: 'admin',
+          unitLabel: ROLE_META.admin.unitLabel,
+          active: true,
+        };
+      }
     }
 
+    currentPath = `userPrivate/${user.uid}`;
     const privateSnap = await getDoc(privateRef);
     if (!privateSnap.exists()) {
       await setDoc(privateRef, {
@@ -121,6 +167,7 @@ export async function ensureUserBootstrap(user: User): Promise<StaffProfile> {
     }
 
     if (isBootstrap) {
+      currentPath = 'unitRouting/default';
       const routingRef = doc(db, 'unitRouting', 'default');
       const routingSnap = await getDoc(routingRef);
       if (!routingSnap.exists()) {
@@ -131,11 +178,22 @@ export async function ensureUserBootstrap(user: User): Promise<StaffProfile> {
           updatedAt: serverTimestamp(),
         });
       } else {
-        const routingData = routingSnap.data() as Partial<UnitRouting>;
+        const routingRaw = routingSnap.data();
+        const routingData = routingRaw as Partial<UnitRouting>;
+        const allowedRoutingKeys = new Set([
+          'adminUids',
+          'authorizedUserUids',
+          'updatedByUid',
+          'updatedAt',
+        ]);
+        const hasLegacyRoutingKeys = Object.keys(routingRaw).some(
+          (k) => !allowedRoutingKeys.has(k)
+        );
         const needsRepair =
           !Array.isArray(routingData.adminUids) ||
           !Array.isArray(routingData.authorizedUserUids) ||
-          !routingData.adminUids.includes(user.uid);
+          !routingData.adminUids.includes(user.uid) ||
+          hasLegacyRoutingKeys;
         if (needsRepair) {
           await setDoc(routingRef, {
             adminUids: [user.uid],
@@ -151,7 +209,7 @@ export async function ensureUserBootstrap(user: User): Promise<StaffProfile> {
 
     return profile;
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `staffProfiles/${user.uid}`);
+    handleFirestoreError(error, OperationType.WRITE, currentPath);
   }
 }
 
@@ -230,63 +288,6 @@ export function subscribeToIncomingLetters(
   );
 }
 
-export function subscribeToOutgoingLetters(
-  uid: string,
-  isAdmin: boolean,
-  onData: (letters: OutgoingLetter[]) => void
-) {
-  const colRef = collection(db, 'outgoingLetters');
-  const q = isAdmin
-    ? query(colRef)
-    : query(colRef, where('authorizedUids', 'array-contains', uid));
-
-  return onSnapshot(
-    q,
-    (snap) => {
-      const items = snap.docs.map(
-        (d) => ({ id: d.id, ...(d.data() as Omit<OutgoingLetter, 'id'>) })
-      );
-      items.sort((a, b) => {
-        if (b.tanggalSurat !== a.tanggalSurat) {
-          return b.tanggalSurat.localeCompare(a.tanggalSurat);
-        }
-        if (b.nomorUrut !== a.nomorUrut) return b.nomorUrut - a.nomorUrut;
-        return b.subNomor.localeCompare(a.subNomor);
-      });
-      onData(items);
-    },
-    (error) => {
-      handleFirestoreError(error, OperationType.LIST, 'outgoingLetters');
-    }
-  );
-}
-
-export function subscribeToMyNotifications(
-  uid: string,
-  onData: (items: DispositionNotification[]) => void
-) {
-  const colRef = collection(db, 'notifications');
-  const q = query(colRef, where('recipientUid', '==', uid));
-
-  return onSnapshot(
-    q,
-    (snap) => {
-      const items = snap.docs.map((d) => ({
-        id: d.id,
-        ...(d.data() as Omit<DispositionNotification, 'id'>),
-      }));
-      items.sort((a, b) => {
-        const ta = a.createdAt?.toMillis?.() ?? 0;
-        const tb = b.createdAt?.toMillis?.() ?? 0;
-        return tb - ta;
-      });
-      onData(items);
-    },
-    (error) => {
-      handleFirestoreError(error, OperationType.LIST, 'notifications');
-    }
-  );
-}
 
 export function subscribeToAllUsersForAdmin(
   onData: (profiles: StaffProfile[], privateMap: Record<string, UserPrivate>) => void
@@ -414,47 +415,6 @@ export async function createIncomingLetterWithAgenda(
       return agenda;
     });
 
-    if (input.penerimaDisposisi.length > 0) {
-      const notifyUids = uniqueUids(
-        [
-          ...(routing?.adminUids ?? []),
-          ...(routing?.authorizedUserUids ?? []),
-        ],
-        31
-      );
-      if (notifyUids.length > 0) {
-        const batch = writeBatch(db);
-        const targetUnitsLabel = input.penerimaDisposisi.join(', ').slice(0, 80);
-        for (const uid of notifyUids) {
-          const notifRef = doc(collection(db, 'notifications'));
-          batch.set(notifRef, {
-            recipientUid: uid,
-            recipientUnit: targetUnitsLabel,
-            letterId: newLetterRef.id,
-            nomorAgenda,
-            judulSurat: clampStr(input.judulSurat, FIELD_LIMITS.judulSuratMax),
-            instansiPengirim: clampStr(
-              input.instansiPengirim,
-              FIELD_LIMITS.instansiMax
-            ),
-            sifatSurat: input.sifatSurat,
-            isiDisposisi: clampStr(
-              input.isiDisposisi || 'Surat masuk baru telah didisposisikan.',
-              500
-            ),
-            createdByUid: currentProfile.uid,
-            createdByName: clampStr(
-              currentProfile.displayName,
-              FIELD_LIMITS.displayNameMax
-            ),
-            isRead: false,
-            createdAt: serverTimestamp(),
-          });
-        }
-        await batch.commit();
-      }
-    }
-
     return { letterId: newLetterRef.id, nomorAgenda };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, 'incomingLetters');
@@ -474,10 +434,6 @@ export async function updateIncomingLetterDisposition(
   routing: UnitRouting | null
 ): Promise<void> {
   const letterRef = doc(db, 'incomingLetters', letter.id);
-  const newlyAddedUnits = updates.penerimaDisposisi.filter(
-    (u) => !letter.penerimaDisposisi.includes(u)
-  );
-
   const authorizedUids = computeSharedAuthorizedUids(letter.createdByUid, routing);
 
   try {
@@ -497,171 +453,11 @@ export async function updateIncomingLetterDisposition(
       authorizedUids,
       updatedAt: serverTimestamp(),
     });
-
-    if (newlyAddedUnits.length > 0) {
-      const notifyUids = uniqueUids(
-        [
-          ...(routing?.adminUids ?? []),
-          ...(routing?.authorizedUserUids ?? []),
-        ],
-        31
-      );
-      if (notifyUids.length > 0) {
-        const batch = writeBatch(db);
-        const targetUnitsLabel = newlyAddedUnits.join(', ').slice(0, 80);
-        for (const uid of notifyUids) {
-          const notifRef = doc(collection(db, 'notifications'));
-          batch.set(notifRef, {
-            recipientUid: uid,
-            recipientUnit: targetUnitsLabel,
-            letterId: letter.id,
-            nomorAgenda: letter.nomorAgenda,
-            judulSurat: clampStr(letter.judulSurat, FIELD_LIMITS.judulSuratMax),
-            instansiPengirim: clampStr(
-              letter.instansiPengirim,
-              FIELD_LIMITS.instansiMax
-            ),
-            sifatSurat: updates.sifatSurat,
-            isiDisposisi: clampStr(
-              updates.isiDisposisi || 'Disposisi surat baru telah ditetapkan.',
-              500
-            ),
-            createdByUid: currentProfile.uid,
-            createdByName: clampStr(
-              currentProfile.displayName,
-              FIELD_LIMITS.displayNameMax
-            ),
-            isRead: false,
-            createdAt: serverTimestamp(),
-          });
-        }
-        await batch.commit();
-      }
-    }
   } catch (error) {
     handleFirestoreError(
       error,
       OperationType.UPDATE,
       `incomingLetters/${letter.id}`
-    );
-  }
-}
-
-export interface CreateOutgoingLetterInput {
-  kodeKlasifikasi: string;
-  tanggalSurat: string;
-  tujuanInstansi: string;
-  judulSurat: string;
-  sifatSurat: SifatSurat;
-  penandatangan: string;
-  keterangan: string;
-}
-
-export async function createOutgoingLetterChronological(
-  input: CreateOutgoingLetterInput,
-  existingLetters: OutgoingLetter[],
-  currentProfile: StaffProfile,
-  routing: UnitRouting | null
-): Promise<{ letterId: string; nomorSuratKeluar: string }> {
-  const { year, month } = parseDateParts(input.tanggalSurat);
-  const counterId = `sk_${year}`;
-  const counterRef = doc(db, 'counters', counterId);
-  const newLetterRef = doc(collection(db, 'outgoingLetters'));
-
-  const authorizedUids = computeSharedAuthorizedUids(
-    currentProfile.uid,
-    routing
-  );
-
-  try {
-    const nomorSuratKeluar = await runTransaction(db, async (tx) => {
-      const counterSnap = await tx.get(counterRef);
-      const counterData = counterSnap.exists()
-        ? (counterSnap.data() as CounterDoc)
-        : null;
-
-      const seq = computeChronologicalOutgoingNumber(
-        input.tanggalSurat,
-        input.kodeKlasifikasi,
-        existingLetters,
-        counterData?.lastNumber ?? 0,
-        counterData?.lastDate ?? ''
-      );
-
-      if (!seq.isBackdatedInsertion) {
-        if (counterSnap.exists()) {
-          tx.update(counterRef, {
-            lastNumber: seq.nomorUrut,
-            lastDate: input.tanggalSurat,
-            updatedByUid: currentProfile.uid,
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          tx.set(counterRef, {
-            type: 'outgoing',
-            year,
-            lastNumber: seq.nomorUrut,
-            lastDate: input.tanggalSurat,
-            updatedByUid: currentProfile.uid,
-            updatedAt: serverTimestamp(),
-          });
-        }
-      }
-
-      tx.set(newLetterRef, {
-        nomorSuratKeluar: seq.formattedNumber,
-        kodeKlasifikasi: clampStr(
-          input.kodeKlasifikasi,
-          FIELD_LIMITS.kodeKlasifikasiMax
-        ),
-        nomorUrut: seq.nomorUrut,
-        subNomor: seq.subNomor,
-        tanggalSurat: input.tanggalSurat,
-        tahun: year,
-        bulan: month,
-        tujuanInstansi: clampStr(input.tujuanInstansi, FIELD_LIMITS.instansiMax),
-        judulSurat: clampStr(input.judulSurat, FIELD_LIMITS.judulSuratMax),
-        sifatSurat: input.sifatSurat,
-        penandatangan: clampStr(
-          input.penandatangan,
-          FIELD_LIMITS.penandatanganMax
-        ),
-        statusSurat: 'Terdaftar' as StatusSuratKeluar,
-        keterangan: clampStr(input.keterangan, FIELD_LIMITS.keteranganMax),
-        createdByUid: currentProfile.uid,
-        createdByName: clampStr(
-          currentProfile.displayName,
-          FIELD_LIMITS.displayNameMax
-        ),
-        authorizedUids,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-
-      return seq.formattedNumber;
-    });
-
-    return { letterId: newLetterRef.id, nomorSuratKeluar };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, 'outgoingLetters');
-  }
-}
-
-export async function updateOutgoingLetterStatus(
-  letterId: string,
-  statusSurat: StatusSuratKeluar
-): Promise<void> {
-  const ref = doc(db, 'outgoingLetters', letterId);
-  try {
-    await updateDoc(ref, {
-      statusSurat,
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(
-      error,
-      OperationType.UPDATE,
-      `outgoingLetters/${letterId}`
     );
   }
 }
@@ -678,47 +474,6 @@ export async function deleteIncomingLetter(letterId: string): Promise<void> {
   }
 }
 
-export async function deleteOutgoingLetter(letterId: string): Promise<void> {
-  try {
-    await deleteDoc(doc(db, 'outgoingLetters', letterId));
-  } catch (error) {
-    handleFirestoreError(
-      error,
-      OperationType.DELETE,
-      `outgoingLetters/${letterId}`
-    );
-  }
-}
-
-export async function markNotificationRead(notifId: string): Promise<void> {
-  try {
-    await updateDoc(doc(db, 'notifications', notifId), {
-      isRead: true,
-    });
-  } catch (error) {
-    handleFirestoreError(
-      error,
-      OperationType.UPDATE,
-      `notifications/${notifId}`
-    );
-  }
-}
-
-export async function markAllNotificationsRead(
-  notifs: DispositionNotification[]
-): Promise<void> {
-  const unread = notifs.filter((n) => !n.isRead);
-  if (unread.length === 0) return;
-  try {
-    const batch = writeBatch(db);
-    for (const n of unread) {
-      batch.update(doc(db, 'notifications', n.id), { isRead: true });
-    }
-    await batch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, 'notifications');
-  }
-}
 
 export async function grantOrRevokeUserAccess(
   targetProfile: StaffProfile,
@@ -764,25 +519,12 @@ export async function grantOrRevokeUserAccess(
     };
 
     const incomingSnap = await getDocs(collection(db, 'incomingLetters'));
-    const outgoingSnap = await getDocs(collection(db, 'outgoingLetters'));
 
     const batch = writeBatch(db);
     let ops = 0;
 
     for (const d of incomingSnap.docs) {
       const data = d.data() as Omit<IncomingLetter, 'id'>;
-      batch.update(d.ref, {
-        authorizedUids: computeSharedAuthorizedUids(
-          data.createdByUid,
-          routingForCompute
-        ),
-        updatedAt: serverTimestamp(),
-      });
-      ops++;
-    }
-
-    for (const d of outgoingSnap.docs) {
-      const data = d.data() as Omit<OutgoingLetter, 'id'>;
       batch.update(d.ref, {
         authorizedUids: computeSharedAuthorizedUids(
           data.createdByUid,
@@ -813,8 +555,7 @@ export async function seedSampleCorrespondenceData(
   const { year } = parseDateParts(today);
 
   const existingIn = await getDocs(collection(db, 'incomingLetters'));
-  const existingOut = await getDocs(collection(db, 'outgoingLetters'));
-  if (!existingIn.empty || !existingOut.empty) {
+  if (!existingIn.empty) {
     return;
   }
 
@@ -866,61 +607,5 @@ export async function seedSampleCorrespondenceData(
 
   for (const s of samplesIn) {
     await createIncomingLetterWithAgenda(s, currentProfile, routing);
-  }
-
-  const samplesOut: CreateOutgoingLetterInput[] = [
-    {
-      kodeKlasifikasi: '421',
-      tanggalSurat: `${year}-11-18`,
-      tujuanInstansi: 'Balai Besar Pelatihan Pertanian (BBPP) Lembang',
-      judulSurat:
-        'Permohonan Sinkronisasi Modul Pelatihan Kewirausahaan Petani Milenial',
-      sifatSurat: 'Biasa',
-      penandatangan: 'Kepala UPT Pelatihan Pertanian',
-      keterangan: 'Terkirim via pos & surat elektronik resmi.',
-    },
-    {
-      kodeKlasifikasi: '005',
-      tanggalSurat: `${year}-11-25`,
-      tujuanInstansi: 'Seluruh Kepala Seksi & Koordinator Widyaiswara UPT',
-      judulSurat:
-        'Undangan Rapat Evaluasi Kurikulum Pelatihan Teknis dan Rencana Kerja Akhir Tahun',
-      sifatSurat: 'Penting',
-      penandatangan: 'Kepala UPT Pelatihan Pertanian',
-      keterangan: 'Rapat dilaksanakan di Ruang Rapat Utama UPT.',
-    },
-  ];
-
-  let createdOutList: OutgoingLetter[] = [];
-  for (const o of samplesOut) {
-    const res = await createOutgoingLetterChronological(
-      o,
-      createdOutList,
-      currentProfile,
-      routing
-    );
-    const { year: y, month: m } = parseDateParts(o.tanggalSurat);
-    createdOutList = [
-      ...createdOutList,
-      {
-        id: res.letterId,
-        nomorSuratKeluar: res.nomorSuratKeluar,
-        kodeKlasifikasi: o.kodeKlasifikasi,
-        nomorUrut: createdOutList.length + 1,
-        subNomor: '',
-        tanggalSurat: o.tanggalSurat,
-        tahun: y,
-        bulan: m,
-        tujuanInstansi: o.tujuanInstansi,
-        judulSurat: o.judulSurat,
-        sifatSurat: o.sifatSurat,
-        penandatangan: o.penandatangan,
-        statusSurat: 'Terdaftar',
-        keterangan: o.keterangan,
-        createdByUid: currentProfile.uid,
-        createdByName: currentProfile.displayName,
-        authorizedUids: [currentProfile.uid],
-      },
-    ];
   }
 }

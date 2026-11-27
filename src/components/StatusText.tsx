@@ -7,11 +7,7 @@ import {
   Send,
   Zap,
 } from 'lucide-react';
-import type {
-  SifatSurat,
-  StatusDisposisi,
-  StatusSuratKeluar,
-} from '../types/correspondence';
+import type { SifatSurat, StatusDisposisi } from '../types/correspondence';
 
 export function SifatSuratLabel({ sifat }: { sifat: SifatSurat }) {
   if (sifat === 'Rahasia') {
@@ -75,31 +71,6 @@ export function StatusDisposisiLabel({ status }: { status: StatusDisposisi }) {
     <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 whitespace-nowrap">
       <Clock className="w-3.5 h-3.5 shrink-0 text-slate-400" />
       Menunggu Disposisi
-    </span>
-  );
-}
-
-export function StatusKeluarLabel({ status }: { status: StatusSuratKeluar }) {
-  if (status === 'Terkirim') {
-    return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 whitespace-nowrap">
-        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-        Terkirim
-      </span>
-    );
-  }
-  if (status === 'Arsip') {
-    return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 whitespace-nowrap">
-        <FileText className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-        Arsip
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 whitespace-nowrap">
-      <Clock className="w-3.5 h-3.5 shrink-0" />
-      Terdaftar
     </span>
   );
 }

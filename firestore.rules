@@ -27,9 +27,12 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
-    // Single primary administrator (1 tenaga administrasi)
+    // Single primary administrator (Dika Cahyo - akses tanpa batas)
     function isAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'dikacahyo09@gmail.com';
+      return isVerifiedUser() &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'dikacahyo09@gmail.com';
     }
 
     // Either the single administrator or a user explicitly granted access by the administrator
@@ -86,7 +89,7 @@ service cloud.firestore {
     function isValidCounter(data) {
       return data.keys().hasAll(['type', 'year', 'lastNumber', 'lastDate', 'updatedByUid', 'updatedAt']) &&
         data.keys().hasOnly(['type', 'year', 'lastNumber', 'lastDate', 'updatedByUid', 'updatedAt']) &&
-        data.type in ['incoming', 'outgoing'] &&
+        data.type == 'incoming' &&
         data.year is int && data.year >= 2020 && data.year <= 2100 &&
         data.lastNumber is int && data.lastNumber >= 0 && data.lastNumber <= 999999 &&
         isValidDateStr(data.lastDate) &&
@@ -174,111 +177,6 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
-    function isValidOutgoingLetter(data) {
-      return data.keys().hasAll([
-          'nomorSuratKeluar',
-          'kodeKlasifikasi',
-          'nomorUrut',
-          'subNomor',
-          'tanggalSurat',
-          'tahun',
-          'bulan',
-          'tujuanInstansi',
-          'judulSurat',
-          'sifatSurat',
-          'penandatangan',
-          'statusSurat',
-          'keterangan',
-          'createdByUid',
-          'createdByName',
-          'authorizedUids',
-          'createdAt',
-          'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'nomorSuratKeluar',
-          'kodeKlasifikasi',
-          'nomorUrut',
-          'subNomor',
-          'tanggalSurat',
-          'tahun',
-          'bulan',
-          'tujuanInstansi',
-          'judulSurat',
-          'sifatSurat',
-          'penandatangan',
-          'statusSurat',
-          'keterangan',
-          'createdByUid',
-          'createdByName',
-          'authorizedUids',
-          'createdAt',
-          'updatedAt'
-        ]) &&
-        data.nomorSuratKeluar is string && data.nomorSuratKeluar.size() >= 3 && data.nomorSuratKeluar.size() <= 100 &&
-        data.kodeKlasifikasi is string && data.kodeKlasifikasi.size() >= 1 && data.kodeKlasifikasi.size() <= 30 &&
-        data.nomorUrut is int && data.nomorUrut >= 1 && data.nomorUrut <= 999999 &&
-        data.subNomor is string && data.subNomor.size() <= 10 &&
-        isValidDateStr(data.tanggalSurat) &&
-        data.tahun is int && data.tahun >= 2020 && data.tahun <= 2100 &&
-        data.bulan is int && data.bulan >= 1 && data.bulan <= 12 &&
-        data.tujuanInstansi is string && data.tujuanInstansi.size() >= 2 && data.tujuanInstansi.size() <= 200 &&
-        data.judulSurat is string && data.judulSurat.size() >= 3 && data.judulSurat.size() <= 300 &&
-        data.sifatSurat in ['Biasa', 'Penting', 'Segera', 'Rahasia'] &&
-        data.penandatangan is string && data.penandatangan.size() >= 2 && data.penandatangan.size() <= 120 &&
-        data.statusSurat in ['Terdaftar', 'Terkirim', 'Arsip'] &&
-        data.keterangan is string && data.keterangan.size() <= 500 &&
-        isValidId(data.createdByUid) &&
-        data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 120 &&
-        data.authorizedUids is list && data.authorizedUids.size() >= 1 && data.authorizedUids.size() <= 40 &&
-        data.authorizedUids[0] is string && data.authorizedUids[0].size() >= 1 && data.authorizedUids[0].size() <= 128 &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
-    }
-
-    function isValidNotification(data) {
-      return data.keys().hasAll([
-          'recipientUid',
-          'recipientUnit',
-          'letterId',
-          'nomorAgenda',
-          'judulSurat',
-          'instansiPengirim',
-          'sifatSurat',
-          'isiDisposisi',
-          'createdByUid',
-          'createdByName',
-          'isRead',
-          'createdAt'
-        ]) &&
-        data.keys().hasOnly([
-          'recipientUid',
-          'recipientUnit',
-          'letterId',
-          'nomorAgenda',
-          'judulSurat',
-          'instansiPengirim',
-          'sifatSurat',
-          'isiDisposisi',
-          'createdByUid',
-          'createdByName',
-          'isRead',
-          'createdAt'
-        ]) &&
-        isValidId(data.recipientUid) &&
-        data.recipientUnit is string && data.recipientUnit.size() >= 2 && data.recipientUnit.size() <= 80 &&
-        isValidId(data.letterId) &&
-        data.nomorAgenda is string && data.nomorAgenda.size() >= 3 && data.nomorAgenda.size() <= 80 &&
-        data.judulSurat is string && data.judulSurat.size() >= 3 && data.judulSurat.size() <= 300 &&
-        data.instansiPengirim is string && data.instansiPengirim.size() >= 2 && data.instansiPengirim.size() <= 200 &&
-        data.sifatSurat in ['Biasa', 'Penting', 'Segera', 'Rahasia'] &&
-        data.isiDisposisi is string && data.isiDisposisi.size() <= 500 &&
-        isValidId(data.createdByUid) &&
-        data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 120 &&
-        data.isRead is bool &&
-        data.createdAt is timestamp;
-    }
-
     // --- Collection Rules ---
 
     match /staffProfiles/{uid} {
@@ -296,9 +194,11 @@ service cloud.firestore {
       allow update: if isVerifiedUser() &&
         isValidId(uid) &&
         isValidStaffProfile(incoming()) &&
-        incoming().uid == existing().uid &&
-        incoming().createdAt == existing().createdAt &&
+        incoming().uid == uid &&
+        (!('uid' in existing()) || incoming().uid == existing().uid) &&
+        (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
         incoming().updatedAt == request.time && (
+          (isAdmin() && uid == request.auth.uid && incoming().role == 'admin' && incoming().active == true) ||
           (isAdmin() && incoming().role in ['authorized', 'pending'] && uid != request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'unitLabel', 'active', 'displayName', 'updatedAt'])) ||
           (uid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
         );
@@ -342,13 +242,7 @@ service cloud.firestore {
         isValidUnitRouting(incoming()) &&
         isAdmin() &&
         incoming().updatedByUid == request.auth.uid &&
-        incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'adminUids',
-          'authorizedUserUids',
-          'updatedByUid',
-          'updatedAt'
-        ]);
+        incoming().updatedAt == request.time;
       allow delete: if false;
     }
 
@@ -426,95 +320,6 @@ service cloud.firestore {
           )
         );
       allow delete: if isVerifiedUser() && isValidId(letterId) && isAdmin();
-    }
-
-    match /outgoingLetters/{letterId} {
-      allow get: if isVerifiedUser() && isValidId(letterId) && (
-        isAdmin() ||
-        (isAuthorizedUser() && request.auth.uid in existing().authorizedUids)
-      );
-      allow list: if isVerifiedUser() && (
-        isAdmin() ||
-        request.auth.uid in resource.data.authorizedUids
-      );
-      allow create: if isVerifiedUser() &&
-        isValidId(letterId) &&
-        isValidOutgoingLetter(incoming()) &&
-        isAuthorizedUser() &&
-        incoming().createdByUid == request.auth.uid &&
-        request.auth.uid in incoming().authorizedUids &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser() &&
-        isValidId(letterId) &&
-        isValidOutgoingLetter(incoming()) &&
-        incoming().nomorSuratKeluar == existing().nomorSuratKeluar &&
-        incoming().kodeKlasifikasi == existing().kodeKlasifikasi &&
-        incoming().nomorUrut == existing().nomorUrut &&
-        incoming().subNomor == existing().subNomor &&
-        incoming().tahun == existing().tahun &&
-        incoming().bulan == existing().bulan &&
-        incoming().createdByUid == existing().createdByUid &&
-        incoming().createdByName == existing().createdByName &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time && (
-          isAdmin() ||
-          (
-            existing().statusSurat != 'Arsip' &&
-            isAuthorizedUser() &&
-            request.auth.uid in existing().authorizedUids &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'tanggalSurat',
-              'tujuanInstansi',
-              'judulSurat',
-              'sifatSurat',
-              'penandatangan',
-              'statusSurat',
-              'keterangan',
-              'authorizedUids',
-              'updatedAt'
-            ])
-          )
-        );
-      allow delete: if isVerifiedUser() && isValidId(letterId) && isAdmin();
-    }
-
-    match /notifications/{notifId} {
-      allow get: if isVerifiedUser() && isValidId(notifId) && (
-        existing().recipientUid == request.auth.uid ||
-        isAdmin()
-      );
-      allow list: if isVerifiedUser() && (
-        resource.data.recipientUid == request.auth.uid ||
-        isAdmin()
-      );
-      allow create: if isVerifiedUser() &&
-        isValidId(notifId) &&
-        isValidNotification(incoming()) &&
-        isAuthorizedUser() &&
-        incoming().createdByUid == request.auth.uid &&
-        incoming().isRead == false &&
-        incoming().createdAt == request.time;
-      allow update: if isVerifiedUser() &&
-        isValidId(notifId) &&
-        isValidNotification(incoming()) &&
-        existing().recipientUid == request.auth.uid &&
-        incoming().recipientUid == existing().recipientUid &&
-        incoming().recipientUnit == existing().recipientUnit &&
-        incoming().letterId == existing().letterId &&
-        incoming().nomorAgenda == existing().nomorAgenda &&
-        incoming().judulSurat == existing().judulSurat &&
-        incoming().instansiPengirim == existing().instansiPengirim &&
-        incoming().sifatSurat == existing().sifatSurat &&
-        incoming().isiDisposisi == existing().isiDisposisi &&
-        incoming().createdByUid == existing().createdByUid &&
-        incoming().createdByName == existing().createdByName &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
-      allow delete: if isVerifiedUser() && isValidId(notifId) && (
-        existing().recipientUid == request.auth.uid ||
-        isAdmin()
-      );
     }
   }
 }

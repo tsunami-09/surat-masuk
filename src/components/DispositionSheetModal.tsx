@@ -14,7 +14,11 @@ import {
   type UnitRouting,
 } from '../types/correspondence';
 import { formatIndonesianDate } from '../lib/numbering';
-import { exportDispositionToDocx } from '../lib/docxExport';
+import {
+  exportDispositionToDoc,
+  exportDispositionToDocx,
+} from '../lib/docxExport';
+import { exportDispositionToPdf } from '../lib/pdfExport';
 import {
   deleteIncomingLetter,
   updateIncomingLetterDisposition,
@@ -45,7 +49,9 @@ export function DispositionSheetModal({
     useState<StatusDisposisi>('Menunggu Disposisi');
   const [catatanTindakLanjut, setCatatanTindakLanjut] = useState('');
   const [saving, setSaving] = useState(false);
-  const [exportingDocx, setExportingDocx] = useState(false);
+  const [exportingFormat, setExportingFormat] = useState<
+    'pdf' | 'doc' | 'docx' | null
+  >(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -98,7 +104,7 @@ export function DispositionSheetModal({
         currentProfile,
         routing
       );
-      onUpdated('Lembar disposisi diperbarui & notifikasi web dikirim.');
+      onUpdated('Lembar disposisi berhasil diperbarui.');
       onClose();
     } catch (err) {
       setError(
@@ -109,26 +115,38 @@ export function DispositionSheetModal({
     }
   };
 
-  const handleExportDocx = async () => {
-    setExportingDocx(true);
+  const buildSnapshotLetter = (): IncomingLetter => ({
+    ...letter,
+    sifatSurat,
+    penerimaDisposisi,
+    isiDisposisi,
+    statusDisposisi,
+    catatanTindakLanjut,
+  });
+
+  const handleExport = async (format: 'pdf' | 'doc' | 'docx') => {
+    setExportingFormat(format);
     setError(null);
     try {
-      const snapshotLetter: IncomingLetter = {
-        ...letter,
-        sifatSurat,
-        penerimaDisposisi,
-        isiDisposisi,
-        statusDisposisi,
-        catatanTindakLanjut,
-      };
-      const filename = await exportDispositionToDocx(snapshotLetter);
-      onUpdated(`Draft Lembar Disposisi Word diunduh: ${filename}`);
+      const snapshotLetter = buildSnapshotLetter();
+      if (format === 'pdf') {
+        const filename = exportDispositionToPdf(snapshotLetter);
+        onUpdated(`Lembar Disposisi PDF diunduh: ${filename}`);
+      } else if (format === 'doc') {
+        const filename = exportDispositionToDoc(snapshotLetter);
+        onUpdated(`Lembar Disposisi DOC diunduh: ${filename}`);
+      } else {
+        const filename = await exportDispositionToDocx(snapshotLetter);
+        onUpdated(`Draft Lembar Disposisi DOCX diunduh: ${filename}`);
+      }
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Gagal membuat file .docx.'
+        err instanceof Error
+          ? err.message
+          : `Gagal membuat file .${format}.`
       );
     } finally {
-      setExportingDocx(false);
+      setExportingFormat(null);
     }
   };
 
@@ -172,17 +190,35 @@ export function DispositionSheetModal({
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => void handleExportDocx()}
-              disabled={exportingDocx}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-lg transition-colors whitespace-nowrap disabled:opacity-60"
+              onClick={() => void handleExport('pdf')}
+              disabled={exportingFormat !== null}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-800 bg-red-50 border border-red-200 hover:bg-red-100 rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
             >
               <FileDown className="w-3.5 h-3.5" />
-              {exportingDocx ? 'Menyiapkan .docx...' : 'Unduh Draft (.docx)'}
+              {exportingFormat === 'pdf' ? 'Menyiapkan PDF...' : 'Unduh PDF'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleExport('doc')}
+              disabled={exportingFormat !== null}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-900 bg-sky-50 border border-sky-200 hover:bg-sky-100 rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              {exportingFormat === 'doc' ? 'Menyiapkan DOC...' : 'Unduh DOC'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleExport('docx')}
+              disabled={exportingFormat !== null}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              {exportingFormat === 'docx' ? 'Menyiapkan DOCX...' : 'Unduh DOCX'}
             </button>
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <Printer className="w-3.5 h-3.5" />
               Cetak

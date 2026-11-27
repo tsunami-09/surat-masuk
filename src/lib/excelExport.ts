@@ -2,7 +2,6 @@ import * as XLSX from 'xlsx';
 import {
   DISPOSITION_UNITS,
   type IncomingLetter,
-  type OutgoingLetter,
 } from '../types/correspondence';
 import { MONTH_NAMES_ID, formatIndonesianDate } from './numbering';
 
@@ -10,7 +9,6 @@ export interface MonthlyReportOptions {
   month: number; // 1..12, or 0 for full year
   year: number;
   incomingLetters: IncomingLetter[];
-  outgoingLetters: OutgoingLetter[];
   generatedBy: string;
 }
 
@@ -30,7 +28,6 @@ export function exportMonthlyReportToExcel({
   month,
   year,
   incomingLetters,
-  outgoingLetters,
   generatedBy,
 }: MonthlyReportOptions): string {
   const periodLabel =
@@ -52,7 +49,7 @@ export function exportMonthlyReportToExcel({
   }));
 
   const summaryRows: (string | number)[][] = [
-    ['LAPORAN BULANAN PERSURATAN & DISPOSISI'],
+    ['LAPORAN BULANAN AGENDA SURAT MASUK & DISPOSISI'],
     ['UPT PELATIHAN PERTANIAN'],
     ['Periode Laporan', periodLabel],
     ['Tanggal Unduh', formatIndonesianDate(new Date().toISOString().slice(0, 10))],
@@ -60,10 +57,23 @@ export function exportMonthlyReportToExcel({
     [],
     ['RINGKASAN STATISTIK', 'JUMLAH'],
     ['Total Surat Masuk', incomingLetters.length],
-    ['Surat Masuk Menunggu Disposisi', incomingLetters.filter((l) => l.statusDisposisi === 'Menunggu Disposisi').length],
-    ['Surat Masuk Didisposisikan / Diproses', incomingLetters.filter((l) => l.statusDisposisi === 'Didisposisikan' || l.statusDisposisi === 'Diproses').length],
-    ['Surat Masuk Selesai Ditindaklanjuti', incomingLetters.filter((l) => l.statusDisposisi === 'Selesai').length],
-    ['Total Surat Keluar', outgoingLetters.length],
+    [
+      'Menunggu Disposisi',
+      incomingLetters.filter((l) => l.statusDisposisi === 'Menunggu Disposisi')
+        .length,
+    ],
+    [
+      'Didisposisikan / Diproses',
+      incomingLetters.filter(
+        (l) =>
+          l.statusDisposisi === 'Didisposisikan' ||
+          l.statusDisposisi === 'Diproses'
+      ).length,
+    ],
+    [
+      'Disposisi Selesai',
+      incomingLetters.filter((l) => l.statusDisposisi === 'Selesai').length,
+    ],
     [],
     ['REKAP DISPOSISI PER UNIT PENERIMA', 'TOTAL DITERIMA', 'SELESAI'],
     ...unitCounts.map((u) => [u.unit, u.total, u.selesai]),
@@ -119,50 +129,11 @@ export function exportMonthlyReportToExcel({
   }
   XLSX.utils.book_append_sheet(wb, wsIncoming, 'Surat Masuk & Disposisi');
 
-  // Sheet 3: Surat Keluar
-  const outgoingRows = outgoingLetters.map((item, idx) => ({
-    'No.': idx + 1,
-    'Nomor Surat Keluar': item.nomorSuratKeluar,
-    'Tanggal Surat': formatIndonesianDate(item.tanggalSurat),
-    'Kode Klasifikasi': item.kodeKlasifikasi,
-    'Tujuan Instansi': item.tujuanInstansi,
-    'Judul / Perihal Surat': item.judulSurat,
-    'Sifat Surat': item.sifatSurat,
-    Penandatangan: item.penandatangan,
-    'Status Surat': item.statusSurat,
-    Keterangan: item.keterangan || '-',
-    'Dicatat Oleh': item.createdByName,
-  }));
-
-  const wsOutgoing =
-    outgoingRows.length > 0
-      ? XLSX.utils.json_to_sheet(outgoingRows)
-      : XLSX.utils.aoa_to_sheet([
-          [
-            'No.',
-            'Nomor Surat Keluar',
-            'Tanggal Surat',
-            'Kode Klasifikasi',
-            'Tujuan Instansi',
-            'Judul / Perihal Surat',
-            'Sifat Surat',
-            'Penandatangan',
-            'Status Surat',
-            'Keterangan',
-            'Dicatat Oleh',
-          ],
-          ['Tidak ada data surat keluar pada periode ini.'],
-        ]);
-  if (outgoingRows.length > 0) {
-    wsOutgoing['!cols'] = fitColumnWidths(outgoingRows);
-  }
-  XLSX.utils.book_append_sheet(wb, wsOutgoing, 'Surat Keluar');
-
   const safePeriod =
     month === 0
       ? `Tahun_${year}`
       : `${MONTH_NAMES_ID[month - 1]}_${year}`;
-  const filename = `Laporan_Persuratan_UPT_PP_${safePeriod}.xlsx`;
+  const filename = `Laporan_Agenda_Disposisi_UPT_PP_${safePeriod}.xlsx`;
 
   XLSX.writeFile(wb, filename);
   return filename;

@@ -322,3 +322,141 @@ export async function exportDispositionToDocx(
 
   return filename;
 }
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function exportDispositionToDoc(letter: IncomingLetter): string {
+  const safeAgenda = letter.nomorAgenda.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const filename = `Lembar_Disposisi_${safeAgenda}.doc`;
+
+  const recipientsHtml = DISPOSITION_UNITS.map((unit) => {
+    const checked = letter.penerimaDisposisi.includes(unit);
+    return `<div style="margin-bottom:6px;font-weight:${
+      checked ? 'bold' : 'normal'
+    };">${checked ? '&#9745;' : '&#9744;'} ${escapeHtml(unit)}</div>`;
+  }).join('');
+
+  const ringkasanHtml = letter.ringkasan
+    ? `<div style="margin-top:8px;font-weight:normal;font-size:10.5pt;color:#334155;">Ringkasan: ${escapeHtml(
+        letter.ringkasan
+      )}</div>`
+    : '';
+
+  const html = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta charset="utf-8" />
+  <title>Lembar Disposisi ${escapeHtml(letter.nomorAgenda)}</title>
+  <style>
+    @page { size: A4; margin: 18mm; }
+    body { font-family: Calibri, Arial, sans-serif; color: #0f172a; font-size: 11pt; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    td { border: 1px solid #334155; padding: 8px 10px; vertical-align: top; }
+    .label { font-size: 9pt; color: #475569; margin-bottom: 4px; }
+    .value { font-size: 11pt; font-weight: bold; color: #0f172a; }
+  </style>
+</head>
+<body>
+  <div style="text-align:center;border-bottom:3px double #0f172a;padding-bottom:10px;">
+    <div style="font-size:10pt;font-weight:bold;color:#334155;">PEMERINTAH / KEMENTERIAN PERTANIAN</div>
+    <div style="font-size:15pt;font-weight:bold;margin-top:2px;">UPT PELATIHAN PERTANIAN</div>
+    <div style="font-size:11pt;font-weight:bold;margin-top:2px;">LEMBAR DISPOSISI SURAT MASUK</div>
+  </div>
+
+  <table>
+    <tr>
+      <td style="width:50%;">
+        <div class="label">Instansi Pengirim</div>
+        <div class="value">${escapeHtml(letter.instansiPengirim || '-')}</div>
+      </td>
+      <td style="width:50%;">
+        <div class="label">Nomor Surat Masuk</div>
+        <div class="value">${escapeHtml(letter.nomorSuratMasuk || '-')}</div>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <div class="label">Nomor Agenda Surat Masuk</div>
+        <div class="value">${escapeHtml(letter.nomorAgenda || '-')}</div>
+      </td>
+      <td>
+        <div class="label">Sifat Surat</div>
+        <div class="value">${escapeHtml(letter.sifatSurat || '-')}</div>
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <div class="label">Tanggal Surat</div>
+        <div class="value">${escapeHtml(formatIndonesianDate(letter.tanggalSurat))}</div>
+      </td>
+      <td>
+        <div class="label">Tanggal Surat Diterima</div>
+        <div class="value">${escapeHtml(formatIndonesianDate(letter.tanggalDiterima))}</div>
+      </td>
+    </tr>
+    <tr>
+      <td colspan="2">
+        <div class="label">Judul / Perihal Surat</div>
+        <div class="value">${escapeHtml(letter.judulSurat || '-')}</div>
+        ${ringkasanHtml}
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <div style="font-size:10pt;font-weight:bold;margin-bottom:8px;">Diteruskan / Penerima Disposisi:</div>
+        ${recipientsHtml}
+      </td>
+      <td>
+        <div style="font-size:10pt;font-weight:bold;margin-bottom:8px;">Isi / Arahan Disposisi:</div>
+        <div style="margin-bottom:12px;white-space:pre-wrap;">${escapeHtml(
+          letter.isiDisposisi || '-'
+        )}</div>
+        <div style="font-size:9.5pt;font-weight:bold;color:#334155;margin-bottom:4px;">Status: ${escapeHtml(
+          letter.statusDisposisi
+        )}</div>
+        <div style="font-size:9.5pt;color:#475569;">Catatan Tindak Lanjut: ${escapeHtml(
+          letter.catatanTindakLanjut || '-'
+        )}</div>
+      </td>
+    </tr>
+  </table>
+
+  <div style="text-align:right;margin-top:20px;font-size:9pt;color:#475569;">
+    Dicatat oleh: ${escapeHtml(letter.createdByName)}${
+      letter.didisposisikanOleh
+        ? ` &middot; Disposisi oleh: ${escapeHtml(letter.didisposisikanOleh)}`
+        : ''
+    }
+  </div>
+
+  <div style="text-align:right;margin-top:16px;font-size:10.5pt;font-weight:bold;">
+    Kepala UPT Pelatihan Pertanian,
+    <br /><br /><br /><br />
+    <span style="font-weight:normal;color:#334155;">( ............................................ )</span>
+  </div>
+</body>
+</html>`;
+
+  const blob = new Blob(['\ufeff', html], {
+    type: 'application/msword;charset=utf-8',
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+
+  return filename;
+}
